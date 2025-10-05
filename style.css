@@ -1,0 +1,90 @@
+/* --- CONFIGURACIÓN GENERAL --- */
+:root {
+    --wheel-size: 140px; 
+    --primary-color: #007bff;
+    --success-color: #28a745;
+    --error-color: #dc3545;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Quicksand', sans-serif;
+    color: #333;
+    background-color: #f0f2f5;
+    display: flex; 
+    justify-content: center; 
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    text-align: center;
+}
+
+.screen {
+    width: 100%; height: 100%; padding: 20px;
+    display: flex; flex-direction: column; 
+    justify-content: center; align-items: center;
+    transition: opacity 0.5s ease;
+}
+
+.screen.hidden { display: none; }
+
+.content-box, .game-container {
+    background-color: #fff; border-radius: 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+    padding: 20px; width: 100%;
+    max-width: 400px; height: 95%; max-height: 800px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+}
+
+h1 { font-size: 1.8rem; font-weight: 700; margin-bottom: 1rem; }
+.description { font-size: 1rem; color: #6c757d; margin-bottom: 1.5rem; }
+
+/* --- PANTALLA DE JUEGO --- */
+#timer-display { font-size: 2.2rem; font-weight: 700; color: var(--primary-color); margin-bottom: 20px; }
+.roulettes-container { display: flex; flex-direction: row; gap: 20px; margin-bottom: 20px; justify-content: center; }
+.roulette { position: relative; display: flex; flex-direction: column; align-items: center; }
+.pointer { font-size: 30px; color: #333; margin-bottom: -12px; z-index: 2; }
+.wheel { width: var(--wheel-size); height: var(--wheel-size); border: 3px solid #333; border-radius: 50%; position: relative; overflow: hidden; transition: transform 4s cubic-bezier(0.25, 1, 0.5, 1); }
+.segment { position: absolute; top: 0; left: 0; width: 100%; height: 100%; clip-path: polygon(50% 50%, 100% 50%, 100% 0, 50% 0); transform-origin: 50% 50%; display: flex; justify-content: center; align-items: flex-start; }
+.segment-label { background-color: #fff; border: 1px solid #000; border-radius: 4px; padding: 1px 4px; margin-top: 20px; transform-origin: center; margin-left: 30px; }
+.fraction-display { display: flex; flex-direction: column; align-items: center; font-weight: 700; font-size: 0.8rem; line-height: 1; }
+.fraction-display .den { border-top: 1px solid #000; }
+.equation-container { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin-bottom: 25px; font-size: 1.8rem; }
+.fraction-box, .answer-box { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.fraction-box span, .answer-box input { font-weight: 700; width: 40px; height: 35px; line-height: 35px; }
+.fraction-box .denominator { border-top: 2px solid #333; }
+.answer-box input { background-color: #fff; border: 2px solid #ccc; border-radius: 8px; font-size: 1.2rem; text-align: center; padding: 5px; }
+input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.answer-box input:first-child { border-bottom: none; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.answer-box input:last-child { border-top-left-radius: 0; border-top-right-radius: 0; }
+.symbol { font-weight: 700; }
+.controls-container { display: flex; gap: 15px; margin-bottom: 15px; }
+#feedback-message { font-size: 1rem; font-weight: 700; min-height: 20px; }
+#feedback-message.correct { color: var(--success-color); }
+#feedback-message.incorrect { color: var(--error-color); }
+button { background-color: var(--primary-color); color: #fff; border: none; border-radius: 12px; padding: 12px 25px; font-family: 'Quicksand', sans-serif; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s ease; }
+button:hover { background-color: #0056b3; }
+button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+/* --- ESTILOS PARA LA PANTALLA DE FIN DE JUEGO --- */
+.game-over-container {
+    position: relative; background-color: #fff; border: 1px solid #333;
+    border-radius: 24px; width: 100%; max-width: 450px; height: 400px; padding: 20px;
+}
+.header-tab {
+    position: absolute; top: -15px; left: 50%; transform: translateX(-50%);
+    background-color: #fff; border: 1px solid #333; border-radius: 12px;
+    padding: 5px 20px; font-size: 0.9rem; font-weight: 500;
+}
+.game-over-container .body {
+    display: flex; flex-direction: column; justify-content: space-around;
+    align-items: center; height: 100%; padding: 20px 0;
+}
+#game-over-title { font-size: 2rem; font-weight: 700; }
+.stats { display: flex; flex-direction: column; gap: 20px; font-size: 1.2rem; width: 200px; }
+.stat-item { display: flex; justify-content: space-between; }
+.stat-item .label { font-weight: 500; color: #6c757d; }
+.stat-item .value { font-weight: 700; }
+.actions { display: flex; justify-content: space-around; width: 100%; }
+.action-btn { display: flex; align-items: center; gap: 15px; font-family: 'Quicksand', sans-serif; font-size: 1.1rem; font-weight: 600; cursor: pointer; }
+.circle { width: 30px; height: 30px; background-color: #e5ff00; border-radius: 50%; }

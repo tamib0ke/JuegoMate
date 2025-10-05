@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ruleta de Fracciones</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div id="instructions-screen" class="screen">
+        <div class="content-box">
+            <h1>Ruleta de Fracciones</h1>
+            <p class="description">
+                Resuelve 8 operaciones para ganar. ¡Pero cuidado! Si fallas una o se acaba el tiempo, el juego termina.
+            </p>
+            <button id="start-btn">Empezar a Jugar</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen hidden">
+        <div class="game-container">
+            <h1>Ruleta de fracciones</h1>
+            <div id="timer-display"><span id="timer">40</span></div>
+            <div class="roulettes-container">
+                <div class="roulette">
+                    <div class="pointer">▼</div>
+                    <div class="wheel" id="wheel1"></div>
+                </div>
+                <div class="roulette">
+                    <div class="pointer">▼</div>
+                    <div class="wheel" id="wheel2"></div>
+                </div>
+            </div>
+            <div class="equation-container">
+                <div class="fraction-box" id="frac1-box">
+                    <span class="numerator">?</span>
+                    <span class="denominator">?</span>
+                </div>
+                <span id="operation-symbol" class="symbol">×</span>
+                <div class="fraction-box" id="frac2-box">
+                    <span class="numerator">?</span>
+                    <span class="denominator">?</span>
+                </div>
+                <span class="symbol">=</span>
+                <div class="answer-box">
+                    <input type="number" id="answer-num" aria-label="Respuesta numerador">
+                    <input type="number" id="answer-den" aria-label="Respuesta denominador">
+                </div>
+            </div>
+            <div class="controls-container">
+                <button id="spin-btn">Girar Ruletas</button>
+                <button id="check-btn" disabled>Verificar</button>
+            </div>
+            <p id="feedback-message"></p>
+        </div>
+    </div>
+
+    <div id="game-over-screen" class="screen hidden">
+        <div class="game-over-container">
+            <div class="header-tab"><p>Ruleta de Fracciones</p></div>
+            <div class="body">
+                <h1 id="game-over-title">¡Juego Terminado!</h1>
+                <div class="stats">
+                    <div class="stat-item">
+                        <span class="label">Puntos</span>
+                        <span id="final-score" class="value"></span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="label">Tiempo</span>
+                        <span id="final-time" class="value"></span>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="restart-btn" class="action-btn">
+                        <span class="btn-label">Reiniciar</span>
+                        <span class="circle"></span>
+                    </button>
+                    <button id="lobby-btn" class="action-btn">
+                        <span class="btn-label">Lobby</span>
+                        <span class="circle"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
