@@ -1,8 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
     // --- Elementos del DOM ---
-    const instructionsScreen = document.getElementById('instructions-screen');
-    const gameScreen = document.getElementById('game-screen');
-    const gameOverScreen = document.getElementById('game-over-screen');
+    const gameContainer = document.querySelector('.game-container');
     const startBtn = document.getElementById('start-btn');
     const spinBtn = document.getElementById('spin-btn');
     const checkBtn = document.getElementById('check-btn');
@@ -22,19 +20,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const finalTimeEl = document.getElementById('final-time');
     const restartBtn = document.getElementById('restart-btn');
     const lobbyBtn = document.getElementById('lobby-btn');
+    const progressFill = document.getElementById('progress-fill');
+
+    // --- Sonidos ---
+    const correctSound = new Audio('./sounds/correct.mp3');
+    const wrongSound = new Audio('./sounds/wrong.mp3');
+    const spinSound = new Audio('./sounds/spin.mp3');
 
     // --- Variables del Juego ---
     let allFractions = [];
     let currentWheelFractions = [];
     const operations = ['+', '-', '×'];
     let currentOperation = '';
-    let selectedFraction1 = null;
-    let selectedFraction2 = null;
     let correctAnswer = { num: 0, den: 0 };
     let timerInterval;
     let timeLeft = 40;
     
-    // Nuevas variables de estado
     let score = 0;
     let operationsCompleted = 0;
     const MAX_OPERATIONS = 8;
@@ -54,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `${minutes}:${seconds.toString().padStart(2, '0')}`;
     }
     function showScreen(screenId) {
-        [instructionsScreen, gameScreen, gameOverScreen].forEach(s => s.classList.add('hidden'));
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
         document.getElementById(screenId).classList.remove('hidden');
     }
 
@@ -74,7 +75,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function stopTimer() { clearInterval(timerInterval); }
     
     function handleTimeUp() {
-        endGame(false); // Perder por tiempo
+        wrongSound.play();
+        endGame(false);
     }
 
     // --- Lógica de Cálculo ---
@@ -99,10 +101,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const response = await fetch('fractions.json');
             const data = await response.json();
             allFractions = data.fracciones;
-            populateWheels(selectRandomFractions(allFractions, 8)); // Poblar con un set inicial
-        } catch (error) {
-            console.error("No se pudieron cargar las fracciones:", error);
-        }
+            populateWheels(selectRandomFractions(allFractions, 8));
+        } catch (error) { console.error("No se pudieron cargar las fracciones:", error); }
     }
 
     function selectRandomFractions(source, count) {
@@ -136,6 +136,7 @@ document.addEventListener('DOMContentLoaded', () => {
         score = 0;
         operationsCompleted = 0;
         gameStartTime = Date.now();
+        progressFill.style.width = '0%'; // Reiniciar barra de progreso
         spinBtn.disabled = false;
         checkBtn.disabled = true;
         feedbackMessage.textContent = '';
@@ -148,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     function spinWheels() {
         stopTimer();
+        spinSound.play(); // Sonido de giro
         spinBtn.disabled = true;
         checkBtn.disabled = true;
         feedbackMessage.textContent = '';
@@ -162,8 +164,8 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const index1 = Math.floor(Math.random() * currentWheelFractions.length);
         const index2 = Math.floor(Math.random() * currentWheelFractions.length);
-        selectedFraction1 = currentWheelFractions[index1];
-        selectedFraction2 = currentWheelFractions[index2];
+        let selectedFraction1 = currentWheelFractions[index1];
+        let selectedFraction2 = currentWheelFractions[index2];
 
         const segmentAngle = 360 / currentWheelFractions.length;
         const targetAngle1 = (360 * 5) - (index1 * segmentAngle) - (segmentAngle / 2);
@@ -205,21 +207,34 @@ document.addEventListener('DOMContentLoaded', () => {
         const simplifiedUserAnswer = simplifyFraction(userNum, userDen);
 
         if (simplifiedUserAnswer.num === correctAnswer.num && simplifiedUserAnswer.den === correctAnswer.den) {
+            correctSound.play(); // Sonido de acierto
+            gameContainer.classList.add('animate-correct'); // Animación de acierto
             score += 10;
             operationsCompleted++;
+            
+            // Actualizar barra de progreso
+            const progressPercentage = (operationsCompleted / MAX_OPERATIONS) * 100;
+            progressFill.style.width = `${progressPercentage}%`;
+
             feedbackMessage.textContent = '¡Correcto! Gira de nuevo.';
             feedbackMessage.className = 'correct';
             if (operationsCompleted >= MAX_OPERATIONS) {
-                endGame(true);
+                setTimeout(() => endGame(true), 500);
             } else {
                 spinBtn.disabled = false;
                 checkBtn.disabled = true;
             }
         } else {
+            wrongSound.play(); // Sonido de error
+            gameContainer.classList.add('animate-incorrect'); // Animación de error
             feedbackMessage.textContent = `Incorrecto.`;
             feedbackMessage.className = 'incorrect';
-            endGame(false); // Terminar el juego si la respuesta es incorrecta
+            setTimeout(() => endGame(false), 500);
         }
+        // Quitar la clase de animación después de que termine
+        setTimeout(() => {
+            gameContainer.classList.remove('animate-correct', 'animate-incorrect');
+        }, 500);
     }
 
     function endGame(didWin) {
