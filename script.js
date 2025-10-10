@@ -22,12 +22,58 @@ document.addEventListener('DOMContentLoaded', () => {
     const lobbyBtn = document.getElementById('lobby-btn');
     const progressFill = document.getElementById('progress-fill');
 
-    // --- Sonidos ---
-    const correctSound = new Audio('./sounds/correct.mp3');
-    const wrongSound = new Audio('./sounds/wrong.mp3');
-    const spinSound = new Audio('./sounds/spin.mp3');
+    // --- Sonidos con Web Audio API ---
+    function createBeep(frequency, duration, type = 'sine') {
+        if (typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined') {
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = frequency;
+            oscillator.type = type;
+            
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+    }
+
+    // Función para reproducir sonidos
+    function playSound(soundType) {
+        try {
+            switch(soundType) {
+                case 'correct':
+                    // Sonido de éxito - tono ascendente
+                    createBeep(523, 0.1); // Do
+                    setTimeout(() => createBeep(659, 0.1), 100); // Mi
+                    setTimeout(() => createBeep(784, 0.2), 200); // Sol
+                    break;
+                case 'wrong':
+                    // Sonido de error - tono descendente
+                    createBeep(330, 0.3);
+                    break;
+                case 'spin':
+                    // Sonido de giro - tono variable
+                    createBeep(440, 0.1);
+                    break;
+            }
+        } catch (error) {
+            // Silenciar errores de sonido
+        }
+    }
+
+    // --- Configuración de la API ---
+    const API_CONFIG = {
+        BASE_URL: 'https://puramentebackend.onrender.com/api/gamedata/game/6/category/matematicas'
+    };
 
     // --- Variables del Juego ---
+    let allQuestionsData = {};
     let allFractions = [];
     let currentWheelFractions = [];
     const operations = ['+', '-', '×'];
@@ -36,9 +82,24 @@ document.addEventListener('DOMContentLoaded', () => {
     let timerInterval;
     let timeLeft = 40;
     
+    // --- Sistema de Puntos Unificado ---
     let score = 0;
     let operationsCompleted = 0;
+    let correctStreak = 0; // Racha de respuestas correctas consecutivas
+    let totalStreakBonus = 0; // Total de bonus por rachas
+    let totalSpeedBonus = 0; // Total de bonus por rapidez
+    let questionStartTime = 0; // Momento en que inicia cada pregunta
     const MAX_OPERATIONS = 8;
+    const BASE_POINTS = 10; // Puntos base por respuesta correcta
+    const SPEED_BONUS = 2; // Bonus por rapidez
+    const SPEED_THRESHOLD = 20; // Segundos para obtener bonus por rapidez
+    const STREAK_BONUS = 5; // Bonus por racha de 3 correctas
+    const COMPLETION_BONUS = 10; // Bonus por completar el juego
+    
+    // --- Variables de Puntaje Final ---
+    let maxPossibleScore = 0; // Puntaje máximo que se puede obtener
+    let finalUserScore = 0; // Puntaje final obtenido por el usuario en la partida
+    
     let gameStartTime;
 
     // --- Funciones de Utilidad ---
@@ -59,9 +120,80 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById(screenId).classList.remove('hidden');
     }
 
+    // --- Sistema de Puntos ---
+    function calculateMaxPossibleScore() {
+        // Puntaje máximo posible:
+        // - BASE_POINTS por cada pregunta (8 * 10 = 80)
+        // - SPEED_BONUS por cada pregunta si todas se responden rápido (8 * 2 = 16)
+        // - STREAK_BONUS por rachas (cada 3 correctas = 5 puntos, máximo 2 rachas en 8 preguntas = 10)
+        // - COMPLETION_BONUS si completa el juego (10)
+        const basePoints = MAX_OPERATIONS * BASE_POINTS;
+        const maxSpeedBonus = MAX_OPERATIONS * SPEED_BONUS;
+        const maxStreakBonus = Math.floor(MAX_OPERATIONS / 3) * STREAK_BONUS;
+        const completionBonus = COMPLETION_BONUS;
+        
+        return basePoints + maxSpeedBonus + maxStreakBonus + completionBonus;
+    }
+
+    function calculateNormalizedScore(currentScore) {
+        const maxPossible = calculateMaxPossibleScore();
+        return Math.round((currentScore / maxPossible) * 100);
+    }
+
+    function addStreakBonus() {
+        if (correctStreak > 0 && correctStreak % 3 === 0) {
+            totalStreakBonus += STREAK_BONUS;
+            score += STREAK_BONUS;
+            return true; // Indica que se otorgó bonus por racha
+        }
+        return false;
+    }
+
+    // --- Funciones de Acceso a Puntajes ---
+    function getMaxPossibleScore() {
+        return maxPossibleScore;
+    }
+
+    function getFinalUserScore() {
+        return finalUserScore;
+    }
+
+    function getScorePercentage() {
+        return finalUserScore > 0 ? calculateNormalizedScore(finalUserScore) : 0;
+    }
+
+    // --- Función para extraer user_id de la URL ---
+    function getUserIdFromURL() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get('user_id');
+        return userId ? parseInt(userId) : null;
+    }
+
+    // --- Función para guardar datos del juego ---
+    function saveGameData(data) {
+        // Enviar datos a la API silenciosamente
+        fetch('https://puramentebackend.onrender.com/api/game-attempts/from-game', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            // Datos enviados exitosamente (silencioso)
+        })
+        .catch(error => {
+            // Error al enviar datos (silencioso)
+        });
+        
+        return data;
+    }
+
     // --- Lógica del Temporizador ---
     function startTimer() {
         timeLeft = 40;
+        questionStartTime = Date.now(); // Registrar inicio de la pregunta
         timerEl.textContent = timeLeft;
         timerInterval = setInterval(() => {
             timeLeft--;
@@ -75,7 +207,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function stopTimer() { clearInterval(timerInterval); }
     
     function handleTimeUp() {
-        wrongSound.play();
+        correctStreak = 0; // Resetear racha por timeout
+        playSound('wrong');
         endGame(false);
     }
 
@@ -95,14 +228,48 @@ document.addEventListener('DOMContentLoaded', () => {
         return simplifyFraction(resultNum, resultDen);
     }
 
+    // --- Funciones de Carga de Datos ---
+    async function loadGameDataFromAPI() {
+        const response = await fetch(API_CONFIG.BASE_URL);
+        const apiData = await response.json();
+        
+        // La estructura real de la API es: apiData.data[0].gamedata.fracciones
+        if (apiData.success && apiData.data && apiData.data.length > 0) {
+            return apiData.data[0].gamedata;
+        }
+        
+        throw new Error('No se pudieron obtener datos válidos de la API');
+    }
+
+    // --- Función principal para cargar datos del juego ---
+    async function loadGameData() {
+        const gameData = await loadGameDataFromAPI();
+        return gameData;
+    }
+
+    // --- Carga de Preguntas (función principal) ---
+    async function loadQuestions() {
+        const apiData = await loadGameData();
+        allQuestionsData = apiData;
+        
+        // Extraer fracciones directamente de la estructura de la API
+        if (allQuestionsData.fracciones && Array.isArray(allQuestionsData.fracciones)) {
+            allFractions = allQuestionsData.fracciones;
+        } else {
+            throw new Error('No se encontraron fracciones en la estructura esperada');
+        }
+        
+        if (allFractions.length === 0) {
+            throw new Error('El array de fracciones está vacío');
+        }
+        
+        showScreen('instructions-screen');
+    }
+
     // --- Lógica del Juego ---
     async function loadFractions() {
-        try {
-            const response = await fetch('fractions.json');
-            const data = await response.json();
-            allFractions = data.fracciones;
-            populateWheels(selectRandomFractions(allFractions, 8));
-        } catch (error) { console.error("No se pudieron cargar las fracciones:", error); }
+        await loadQuestions();
+        populateWheels(selectRandomFractions(allFractions, 8));
     }
 
     function selectRandomFractions(source, count) {
@@ -133,10 +300,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function initGame() {
+        // Resetear variables de juego
         score = 0;
         operationsCompleted = 0;
+        correctStreak = 0;
+        totalStreakBonus = 0;
+        totalSpeedBonus = 0;
         gameStartTime = Date.now();
-        progressFill.style.width = '0%'; // Reiniciar barra de progreso
+        
+        // Calcular e inicializar variables de puntaje
+        maxPossibleScore = calculateMaxPossibleScore();
+        finalUserScore = 0;
+        
+        // Resetear UI
+        progressFill.style.width = '0%';
         spinBtn.disabled = false;
         checkBtn.disabled = true;
         feedbackMessage.textContent = '';
@@ -149,7 +326,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     function spinWheels() {
         stopTimer();
-        spinSound.play(); // Sonido de giro
+        playSound('spin'); // Sonido de giro
         spinBtn.disabled = true;
         checkBtn.disabled = true;
         feedbackMessage.textContent = '';
@@ -205,32 +382,62 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const simplifiedUserAnswer = simplifyFraction(userNum, userDen);
+        const responseTime = Math.round((Date.now() - questionStartTime) / 1000);
 
         if (simplifiedUserAnswer.num === correctAnswer.num && simplifiedUserAnswer.den === correctAnswer.den) {
-            correctSound.play(); // Sonido de acierto
-            gameContainer.classList.add('animate-correct'); // Animación de acierto
-            score += 10;
+            playSound('correct');
+            gameContainer.classList.add('animate-correct');
+            
+            // --- Sistema de Puntos Unificado ---
+            let currentQuestionPoints = BASE_POINTS; // 10 puntos base
+            let bonusMessages = [];
+            
+            // Bonus por rapidez
+            if (responseTime <= SPEED_THRESHOLD) {
+                currentQuestionPoints += SPEED_BONUS;
+                totalSpeedBonus += SPEED_BONUS;
+                bonusMessages.push(`+${SPEED_BONUS} rapidez`);
+            }
+            
+            // Incrementar racha y verificar bonus
+            correctStreak++;
+            const gotStreakBonus = addStreakBonus();
+            if (gotStreakBonus) {
+                bonusMessages.push(`+${STREAK_BONUS} racha x3`);
+            }
+            
+            score += currentQuestionPoints;
             operationsCompleted++;
             
             // Actualizar barra de progreso
             const progressPercentage = (operationsCompleted / MAX_OPERATIONS) * 100;
             progressFill.style.width = `${progressPercentage}%`;
 
-            feedbackMessage.textContent = '¡Correcto! Gira de nuevo.';
+            // Mensaje de retroalimentación con bonificaciones
+            let message = `¡Correcto! +${currentQuestionPoints} puntos`;
+            if (bonusMessages.length > 0) {
+                message += ` (${bonusMessages.join(', ')})`;
+            }
+            feedbackMessage.textContent = message;
             feedbackMessage.className = 'correct';
+            
             if (operationsCompleted >= MAX_OPERATIONS) {
+                // Bonus por completar el juego
+                score += COMPLETION_BONUS;
                 setTimeout(() => endGame(true), 500);
             } else {
                 spinBtn.disabled = false;
                 checkBtn.disabled = true;
             }
         } else {
-            wrongSound.play(); // Sonido de error
-            gameContainer.classList.add('animate-incorrect'); // Animación de error
+            correctStreak = 0; // Resetear racha por respuesta incorrecta
+            playSound('wrong');
+            gameContainer.classList.add('animate-incorrect');
             feedbackMessage.textContent = `Incorrecto.`;
             feedbackMessage.className = 'incorrect';
             setTimeout(() => endGame(false), 500);
         }
+        
         // Quitar la clase de animación después de que termine
         setTimeout(() => {
             gameContainer.classList.remove('animate-correct', 'animate-incorrect');
@@ -241,10 +448,54 @@ document.addEventListener('DOMContentLoaded', () => {
         stopTimer();
         const totalTime = Math.round((Date.now() - gameStartTime) / 1000);
         
+        // Calcular puntos finales
+        const baseScore = operationsCompleted * BASE_POINTS;
+        let finalScore = score;
+        
+        // Agregar bonus de finalización si completó el juego
+        if (didWin) {
+            finalScore += COMPLETION_BONUS;
+        }
+        
+        // Actualizar variable global del puntaje final del usuario
+        finalUserScore = finalScore;
+        
+        // Calcular escala normalizada
+        const normalizedScore = calculateNormalizedScore(finalUserScore);
+        
         showScreen('game-over-screen');
         gameOverTitle.textContent = didWin ? "¡Juego Completado!" : "¡Juego Terminado!";
-        finalScoreEl.textContent = `${score} / ${MAX_OPERATIONS * 10}`;
+        
+        // Mostrar formato: puntaje_obtenido/puntaje_máximo
+        finalScoreEl.textContent = `${finalUserScore}/${maxPossibleScore}`;
         finalTimeEl.textContent = formatTime(totalTime);
+        
+        // Opcional: mostrar desglose detallado en el elemento de retroalimentación
+        feedbackMessage.innerHTML = `
+            <div style="font-size: 0.9em; margin-top: 10px;">
+                <strong>Desglose de puntos:</strong><br>
+                Base: ${baseScore} | Rapidez: +${totalSpeedBonus} | Rachas: +${totalStreakBonus}
+                ${didWin ? ` | Finalización: +${COMPLETION_BONUS}` : ''}<br>
+                <strong>Porcentaje: ${normalizedScore}%</strong>
+            </div>
+        `;
+
+        // --- Enviar datos al API ---
+        // Extraer user_id de la URL
+        const userId = getUserIdFromURL();
+        
+        // Solo enviar datos si existe user_id en la URL
+        if (userId) {
+            const gameData = {
+                user_id: userId,
+                game_id: 6,
+                correct_challenges: finalUserScore, // Puntos obtenidos por el usuario
+                total_challenges: maxPossibleScore, // Puntos totales que se podían obtener
+                time_spent: totalTime
+            };
+
+            saveGameData(gameData);
+        }
     }
 
     // --- Inicialización ---
